@@ -5,6 +5,8 @@ const $ = id => document.getElementById(id);
 const main = $('main'), drawer = $('drawer'), formBox = $('form'), toastBox = $('toast');
 let db = load();
 let aiFilter = '';
+/* While the gate is up (loading, sign-in, a problem) the app's own frame stays hidden. */
+const gated = () => 'gate' in document.body.dataset;
 
 /* ---------- words ---------- */
 const CATS = { structure: 'ساختار', presentation: 'ارائه', hook: 'قلاب', tool: 'ابزار', style: 'سبک' };
@@ -178,6 +180,73 @@ function search(term) {
   return `<div class="head"><h1>نتیجهٔ جست‌وجوی «${esc(term)}»</h1></div>` + (groups.map(([n, l]) => `<section class="cat"><h2>${n}</h2><div class="cat-list">${l.join('')}</div></section>`).join('') || empty('چیزی پیدا نشد', 'یه کلمهٔ کوتاه‌تر رو امتحان کن.'));
 }
 
+/* ---------- the gate: loading, sign-in, problems ---------- */
+const CANT_OPEN = {
+  offline: 'سرور جواب نداد یا اینترنت قطعه.',
+  'no-access': 'این حساب هنوز به پنل دسترسی نداره.',
+  'not-connected': 'ورود درسته، ولی پنل هنوز به مخزن گیت‌هاب وصل نشده.',
+  'key-refused': 'گیت‌هاب کلید پنل رو قبول نکرد. شاید تاریخش گذشته و باید کلید تازه بسازی.'
+};
+const CANT_SAVE = {
+  offline: 'ذخیره نشد؛ سرور جواب نداد یا اینترنت قطعه. دوباره امتحان کن.',
+  conflict: 'این نوشته هم‌زمان جای دیگه‌ای عوض شده بود و نسخهٔ تازه‌اش رو گرفتم. اگه دوباره بزنی، کار تو جای اون می‌شینه.',
+  'read-only': 'این حساب فقط می‌تونه ببینه.',
+  'signed-out': 'ورودت تموم شده. اگه چیزی نوشتی کپیش کن، بعد صفحه رو تازه کن و وارد شو.',
+  'key-refused': CANT_OPEN['key-refused'],
+  browser: 'توی این مرورگر ذخیره نشد.'
+};
+const CANT_ENTER = {
+  wrong: 'ایمیل یا رمز درست نیست.',
+  wait: 'چند بار پشت هم امتحان شده. چند دقیقه صبر کن.',
+  offline: 'سرور جواب نداد یا اینترنت قطعه.'
+};
+function gate(inside, title) {
+  document.body.dataset.gate = '';
+  document.title = title + '، کانتنت کانشس';
+  if (drawer.open) drawer.close();
+  toastBox.hidden = true;
+  main.innerHTML = `<div class="gate"><div class="gate-side"><p class="brand">کانتنت<br>کانشس</p><div class="gate-shapes">${['vertical', 'slides', 'wide', 'stage'].map(frame => shape({ frame })).join('')}</div></div><div class="gate-main">${inside}</div></div>`;
+}
+const loading = () => gate('<p class="gate-wait" role="status">در حال باز کردن…</p>', 'در حال باز کردن');
+function problem(code) {
+  gate(`<div class="gate-box"><h1>باز نشد</h1><p>${CANT_OPEN[code] || 'یه مشکلی پیش اومد.'}</p><div class="tools"><button type="button" class="primary" data-act="start">دوباره امتحان کن</button>${store.broken ? '' : '<button type="button" data-act="sign-out">خروج</button>'}</div></div>`, 'باز نشد');
+}
+function login() {
+  gate(`<form class="gate-box" id="login" novalidate><h1>ورود</h1>
+    <div class="field"><label for="email">ایمیل</label><input type="email" id="email" name="email" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="loginError"></div>
+    <div class="field"><label for="password">رمز</label><div class="secret"><input type="password" id="password" name="password" dir="ltr" autocomplete="current-password" aria-describedby="loginError"><button type="button" data-act="show-password" aria-pressed="false">نمایش</button></div></div>
+    <p class="err" id="loginError" role="alert" hidden></p>
+    <button type="submit" class="primary">ورود</button></form>`, 'ورود');
+  $('email').focus();
+}
+async function enter(form) {
+  const [email, password, button] = [form.elements.email, form.elements.password, form.querySelector('[type=submit]')];
+  const say = (text, at, both) => { $('loginError').textContent = text; $('loginError').hidden = !text; for (const f of [email, password]) f.setAttribute('aria-invalid', String(both || at === f)); if (at) at.focus(); };
+  if (!email.value.trim()) return say('ایمیلت رو بنویس.', email);
+  if (!password.value) return say('رمزت رو بنویس.', password);
+  say(''); button.disabled = true; button.textContent = 'در حال ورود…';
+  const r = await store.signIn(email.value.trim(), password.value);
+  if (r.ok) return start();
+  button.disabled = false; button.textContent = 'ورود';
+  say(CANT_ENTER[r.code] || CANT_ENTER.offline, null, r.code === 'wrong'); if (r.code === 'wrong') password.select();
+}
+let openedAt = 0;
+async function start() {
+  if (store.broken) return problem('offline');
+  if (!store.local) {
+    loading();
+    if (!(await store.signedIn())) return login();
+  }
+  const r = await store.open();
+  if (r.code === 'signed-out') { await store.signOut(); return login(); }
+  if (!r.ok) return problem(r.code);
+  openedAt = Date.now();
+  delete document.body.dataset.gate;
+  document.body.dataset.role = store.role;
+  main.innerHTML = ''; lastPage = null;
+  refresh(); render();
+}
+
 /* ---------- method drawer ---------- */
 const listOf = (title, l, tag, cls) => l.length ? `<section><h3>${title}</h3><${tag} class="${cls}">${l.map(x => `<li>${esc(x)}</li>`).join('')}</${tag}></section>` : '';
 function openMethod(id) {
@@ -205,7 +274,7 @@ function field(f) {
 }
 function openForm(title, fields, save, del) {
   fields = fields.filter(Boolean);
-  formBox.innerHTML = `<form method="dialog" novalidate><div class="dlg-head"><h2 id="formTitle">${esc(title)}</h2><button type="button" data-act="close">بستن</button></div><div class="dlg-body">${fields.map(f => Array.isArray(f) ? `<div class="pair">${f.map(field).join('')}</div>` : field(f)).join('')}</div><div class="dlg-foot"><button type="submit" class="primary">ذخیره</button>${del ? `<button type="button" class="danger" data-act="form-delete">${del.label}</button>` : ''}</div></form>`;
+  formBox.innerHTML = `<form method="dialog" novalidate><div class="dlg-head"><h2 id="formTitle">${esc(title)}</h2><button type="button" data-act="close">بستن</button></div><div class="dlg-body">${fields.map(f => Array.isArray(f) ? `<div class="pair">${f.map(field).join('')}</div>` : field(f)).join('')}</div><div class="dlg-foot"><p class="err" id="formError" role="alert" hidden></p><button type="submit" class="primary">ذخیره</button>${del ? `<button type="button" class="danger" data-act="form-delete">${del.label}</button>` : ''}</div></form>`;
   const flat = fields.flat();
   onSave = async form => {
     const d = new FormData(form), v = {};
@@ -228,17 +297,29 @@ function openForm(title, fields, save, del) {
 }
 
 /* Every change goes through here: a list of [path, text], where null removes the file. */
-function apply(writes) {
-  const before = writes.map(([p]) => [p, store.read(p) ?? null]);
-  let ok = true;
-  for (const [p, t] of writes) ok = (t === null ? store.remove(p) : store.write(p, t)) && ok;
-  refresh();
-  return { ok, undo: () => { apply(before.reverse()); render(); } };
+let busy = false;
+function waiting(on) {
+  const b = formBox.open && formBox.querySelector('[type=submit]');
+  if (b) { b.disabled = on; b.textContent = on ? 'در حال ذخیره…' : 'ذخیره'; $('formError').hidden = true; }
+  else if (on && !store.local) toast('در حال ذخیره…', null, true);
 }
-function commit(writes, message, to, canUndo) {
-  const { ok, undo } = apply(writes);
+async function commit(writes, message, to, canUndo) {
+  if (busy) return;
+  busy = true; waiting(true);
+  const before = writes.map(([p]) => [p, store.read(p) ?? null]).reverse();
+  let r = await store.save(writes);
+  /* What was typed stays in the form; only the files underneath are brought up to date. */
+  if (r.code === 'conflict') { const again = await store.open(); if (!again.ok) r = again; }
+  busy = false; waiting(false);
+  refresh();
+  if (!r.ok) {
+    const text = CANT_SAVE[r.code] || 'ذخیره نشد. یه بار دیگه امتحان کن.';
+    if (formBox.open) { $('formError').textContent = text; $('formError').hidden = false; }
+    else { toast(text); render(); }
+    return;
+  }
   if (formBox.open) formBox.close();
-  toast(ok ? message : 'توی این مرورگر ذخیره نشد؛ با بستن صفحه از بین میره.', canUndo && undo);
+  toast(message, canUndo && (() => commit(before, 'برگشت سر جاش.')));
   if (to && location.hash !== to) location.hash = to; else render();
 }
 const under = dir => Object.keys(db.files).filter(p => p.startsWith(dir)).map(p => [p, null]);
@@ -299,7 +380,7 @@ function ideaForm(projectSlug) {
   });
 }
 function ideaEdit(i) {
-  const pp = `projects/${i.project}/project.md`, old = store.read(pp) || '';
+  const pp = `projects/${i.project}/project.md`;
   openForm('ویرایش ایده', [
     { name: 'title', label: 'عنوان', required: 'عنوان خالی نمونه.', value: i.title },
     { name: 'status', label: 'وضعیت', type: 'select', options: Object.entries(STATUS), value: i.status },
@@ -313,9 +394,9 @@ function ideaEdit(i) {
     t = setFm(t, 'methods', '[' + ms.join(', ') + ']'); t = setFm(t, 'updated', today());
     t = t.replace(/^# .*$/m, () => '# ' + v.title);
     if (v.text !== i.text) t = window.CC.setSection(t, 'ایده', v.text);
-    const row = rowOf(i.slug);
+    const row = rowOf(i.slug), old = store.read(pp) || '';
     commit([[i.path, t], ...(row.test(old) ? [[pp, old.replace(row, () => `- [${v.title}](ideas/${i.slug}/idea.md): ${v.status}\n`)]] : [])], 'ایده ذخیره شد.');
-  }, { label: 'حذف ایده', run: () => commit([...under(i.dir), [pp, old.replace(rowOf(i.slug), '')]], 'ایده با گفت‌وگوهاش حذف شد.', '#/projects/' + i.project, true) });
+  }, { label: 'حذف ایده', run: () => commit([...under(i.dir), [pp, (store.read(pp) || '').replace(rowOf(i.slug), '')]], 'ایده با گفت‌وگوهاش حذف شد.', '#/projects/' + i.project, true) });
 }
 /* The text being replaced is kept as an earlier version, never thrown away. */
 function finalForm(i) {
@@ -348,19 +429,20 @@ const NEW = { format: () => formatForm(), method: () => methodForm(), project: (
 
 /* ---------- small parts ---------- */
 let toastTimer;
-function toast(text, undo) {
+function toast(text, undo, stay) {
   clearTimeout(toastTimer);
   toastBox.innerHTML = `<span>${esc(text)}</span>`;
   if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'برگردون'; b.onclick = () => { toastBox.hidden = true; undo(); }; toastBox.append(b); }
   toastBox.hidden = false;
-  toastTimer = setTimeout(() => { toastBox.hidden = true; }, undo ? 10000 : 4000);
+  if (!stay) toastTimer = setTimeout(() => { toastBox.hidden = true; }, undo ? 10000 : 5000);
 }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('کپی شد.'); } catch (e) { toast('کپی نشد؛ متن رو با دست انتخاب کن.'); }
 }
 function refresh() {
   db = load();
-  $('saveNote').textContent = 'این نسخهٔ آزمایشیه؛ تغییرها فقط توی همین مرورگر می‌مونن.';
+  $('saveNote').textContent = store.local ? 'این نسخهٔ آزمایشیه؛ تغییرها فقط توی همین مرورگر می‌مونن.' : store.role === 'viewer' ? 'این حساب فقط می‌تونه ببینه.' : 'هر تغییری همون لحظه توی مخزن خصوصی ذخیره میشه.';
+  $('signOut').hidden = store.local;
 }
 function setTheme(t) {
   document.documentElement.dataset.theme = t;
@@ -372,6 +454,7 @@ const route = () => location.hash.replace(/^#\/?/, '').split('?')[0].split('/').
 const here = () => { const [, p, s] = route(); return ideaAt(p, s); };
 let lastPage = null;
 function render() {
+  if (gated()) return;
   const [a = '', b, c, d, e] = route();
   const page = { '': projects, projects: () => c ? idea(b, c, d, e) : b ? project(b) : projects(), chats, formats, methods, search: () => search(new URLSearchParams(location.hash.split('?')[1]).get('q') || '') }[a] || missing;
   const from = document.activeElement && main.contains(document.activeElement) ? document.activeElement.getAttribute('href') : '';
@@ -404,7 +487,10 @@ const ACTS = {
   'copy-final': () => copy(here().final),
   'copy-chat': b => copy(db.files[b.dataset.path]),
   'del-chat': b => commit([[b.dataset.path, null]], 'گفت‌وگو حذف شد.', b.dataset.to, true),
-  'form-delete': () => onDelete && onDelete()
+  'form-delete': () => onDelete && onDelete(),
+  start,
+  'sign-out': async () => { await store.signOut(); login(); },
+  'show-password': b => { const on = $('password').type === 'password'; $('password').type = on ? 'text' : 'password'; b.textContent = on ? 'پنهان' : 'نمایش'; b.setAttribute('aria-pressed', on); $('password').focus(); }
 };
 document.addEventListener('click', e => {
   const on = s => e.target.closest(s); let b;
@@ -418,6 +504,7 @@ drawer.addEventListener('click', e => { if (e.target === drawer) drawer.close();
 formBox.addEventListener('close', () => { if (!formBox.open) onSave = onDelete = null; });
 formBox.addEventListener('submit', e => { e.preventDefault(); if (onSave) onSave(e.target); });
 formBox.addEventListener('change', e => { if (e.target.name === 'format') { const m = formBox.querySelector('[data-field=methods]'); if (m) m.hidden = !e.target.value; } });
+main.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'login') enter(e.target); });
 $('searchForm').addEventListener('submit', e => e.preventDefault());
 $('q').addEventListener('input', e => {
   const v = e.target.value.trim(), at = location.hash.startsWith('#/search'), to = v ? '#/search?q=' + encodeURIComponent(v) : '#/';
@@ -426,5 +513,13 @@ $('q').addEventListener('input', e => {
 
 let saved = ''; try { saved = localStorage.getItem('cc-theme') || ''; } catch (e) { /* fall back to the system setting */ }
 setTheme(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
-refresh(); render();
+if (store.onSignedOut) store.onSignedOut(() => { if (!gated()) login(); });
+/* Coming back to the tab after a while: bring in what other devices and the AIs have saved. */
+document.addEventListener('visibilitychange', async () => {
+  const idle = () => !gated() && !busy && !formBox.open;
+  if (document.hidden || store.local || !idle() || Date.now() - openedAt < 60000) return;
+  openedAt = Date.now();
+  if ((await store.open(idle)).fresh) { refresh(); render(); }
+});
+start();
 })();

@@ -62,13 +62,37 @@ textarea { resize: vertical; line-height: 1.8; }
 .search { flex: 1; max-width: 420px; }
 .top > button { flex: none; font-weight: 500; }
 main { padding: 16px 32px 56px; width: 100%; max-width: 1180px; flex: 1; }
-.foot { padding: 0 32px 24px; color: var(--muted); font-size: 14px; }
+.foot { padding: 0 32px 24px; color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
+.foot .quiet { margin: 0; }
+body[data-role=viewer] :is([data-new], [data-act^=edit], [data-act^=del]) { display: none; }
 .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin-bottom: 24px; }
 .head p { max-width: 62ch; color: var(--muted); }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .crumb { display: flex; flex-wrap: wrap; gap: 0 8px; margin-bottom: 4px; color: var(--muted); }
 .crumb a { display: inline-flex; align-items: center; min-height: 32px; }
 .facts { color: var(--muted); font-size: 14.5px; line-height: 1.7; }
+
+/* the gate: loading, sign-in and problems, before there is anything to show */
+html:has(body[data-gate]) { scrollbar-gutter: auto; }
+body[data-gate] { display: block; padding: 0; }
+body[data-gate] :is(.side, .top, .foot, .skip) { display: none; }
+body[data-gate] main { max-width: none; padding: 0; }
+.gate { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.gate-side { background: var(--side); color: var(--on-side); padding: 48px; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; }
+.gate-side .brand { font-size: clamp(40px, 5.4vw, 76px); line-height: 1.25; padding: 0; }
+.gate-shapes { display: grid; grid-template-columns: repeat(4, minmax(0, 72px)); gap: 20px; }
+.gate-side .shape .a { fill: rgb(255 255 255 / .2); }
+.gate-side .shape .c { fill: rgb(255 255 255 / .1); }
+.gate-side .shape .d { fill: rgb(255 255 255 / .34); }
+.gate-side .shape .l.d { fill: none; stroke: rgb(255 255 255 / .34); }
+.gate-main { display: grid; align-items: center; padding: 48px clamp(24px, 8vw, 120px); }
+.gate-box { width: 100%; max-width: 400px; display: grid; gap: 20px; }
+.gate-box .err, .dlg-foot .err { color: var(--danger); font-size: 15px; font-weight: 700; }
+.gate-box [aria-invalid=true] { border-color: var(--danger); }
+.gate-wait { color: var(--muted); }
+.secret { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.dlg-foot .err { flex-basis: 100%; }
+button:disabled { opacity: .65; cursor: default; }
 
 /* projects, ideas and the list of all chats: one row, one place to click */
 .stack { display: grid; gap: 10px; }
@@ -206,6 +230,11 @@ fieldset { border: 0; padding: 0; margin: 0; }
   .top { padding: 12px 16px; }
   main { padding: 8px 16px 32px; }
   .foot { padding-inline: 16px; }
+  .gate { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .gate-side { padding: 28px 24px 24px; gap: 20px; }
+  .gate-side .brand { display: block; font-size: 38px; }
+  .gate-shapes { grid-template-columns: repeat(4, 44px); gap: 16px; }
+  .gate-main { align-items: start; padding: 32px 24px; }
   .tile { grid-template-columns: minmax(0, 1fr); justify-items: start; padding: 16px 18px; }
   .tabs { gap: 0; scrollbar-width: none; }
   .tabs a { flex: 1 0 auto; justify-content: center; padding-inline: 6px; font-size: 14px; }

@@ -3,29 +3,7 @@
 (() => {
 'use strict';
 
-/* ---------- storage ---------- */
-/* For now changes stay in this browser. A signed-in store with the same
-   four functions (all, write, remove, reset) can replace this one. */
-const KEY = 'content-conscious-changes';
-const base = { ...(window.CC_FILES || {}) };
-let changes = {};
-try { changes = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { changes = {}; }
-
-function flush() {
-  try { localStorage.setItem(KEY, JSON.stringify(changes)); return true; } catch (e) { return false; }
-}
-const store = {
-  all() {
-    const out = { ...base };
-    for (const [p, t] of Object.entries(changes)) { if (t === null) delete out[p]; else out[p] = t; }
-    return out;
-  },
-  read(p) { return p in changes ? changes[p] : base[p]; },
-  write(p, t) { changes[p] = t; return flush(); },
-  remove(p) { if (p in base) changes[p] = null; else delete changes[p]; return flush(); },
-  reset() { changes = {}; return flush(); },
-  changed() { return Object.keys(changes).length; }
-};
+const store = window.CC_STORE;
 
 /* ---------- frontmatter ---------- */
 function scalar(v) {
