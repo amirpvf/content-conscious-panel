@@ -35,6 +35,14 @@ const list = v => (v || []).map(s => line(s).replace(/^(?:[-*•]|[\d۰-۹]+[.)-
 /* "## " starts a section in these files, so headings inside a text go one level down. */
 const inside = s => String(s ?? '').replace(/\r\n/g, '\n').replace(/^#{1,2}(?=\s)/gm, '###').trim();
 const words = s => String(s ?? '').replace(/\r\n/g, '\n').replace(/^#{1,6}\s+/gm, '').trim();
+const plain = s => s.replace(/\r\n/g, '\n').trim();
+const bare = s => plain(s).replace(/[ \t]+$/gm, '');
+/* How many of the messages sent are already there, as the last ones saved. */
+function repeated(saved, sent) {
+  let n = Math.min(saved.length, sent.length);
+  while (n && !saved.slice(-n).every((t, i) => t.me === (sent[i].who === 'amir') && t.text === plain(sent[i].text))) n--;
+  return n;
+}
 const stampOf = day => day.replace(/-/g, '');
 const need = (a, names) => { const gone = names.filter(n => !given(a[n]) || !a[n].length); if (gone.length) stop('Still needed for a new one: ' + gone.join(', ') + '. Ask Amir if you do not know.'); };
 const pick = (a, b) => given(a) ? a : b;
@@ -286,18 +294,22 @@ export const TOOLS = [
     }),
     run(files, a, day) {
       const CC = globalThis.CC, db = CC.load(files), idea = findIdea(db, a.project, a.idea), dir = idea.dir + 'chats/';
-      const body = a.turns.map(t => `## ${t.who === 'amir' ? 'امیر' : a.ai} · ${t.at || day}\n\n${t.text.replace(/\r\n/g, '\n').replace(/^\n+|\s+$/g, '')}`).join('\n\n');
+      const write = turns => turns.map(t => `## ${t.who === 'amir' ? 'امیر' : a.ai} · ${t.at || day}\n\n${t.text.replace(/\r\n/g, '\n').replace(/^\n+|\s+$/g, '')}`).join('\n\n');
+      const body = write(a.turns), saved = c => c.text.trimEnd().endsWith(body);
       const link = id => `${PANEL}projects/${a.project}/${a.idea}/chats/${id}`;
       const next = id => `Chat id: ${id}. Send it as "chat" the next time you save this conversation.\n${link(id)}`;
       if (a.chat) {
         const path = `${dir}${a.chat}.md`, old = has(files, path) ? files[path] : stop(`There is no chat "${a.chat}" for this idea. Leave "chat" out to start a new one.`);
         if (CC.parseDoc(old).fm.ai !== a.ai) stop('That conversation belongs to another AI. Leave "chat" out to start your own.');
-        /* A repeated call, after a lost answer for example, must not save the same words twice. */
-        if (old.trimEnd().endsWith(body)) return { text: 'These messages were already saved. ' + next(a.chat) };
-        return { writes: [[path, `${old.trimEnd()}\n\n${body}\n`]], text: `Added ${a.turns.length} message(s). ` + next(a.chat) };
       }
-      const twin = db.chats.find(c => c.project === a.project && c.idea === a.idea && c.ai === a.ai && c.text.trimEnd().endsWith(body));
-      if (twin) return { text: 'These messages were already saved. ' + next(twin.id) };
+      /* AIs repeat themselves: after a lost answer, or by sending the whole conversation again. Nothing is saved twice. */
+      const mine = db.chats.filter(c => c.project === a.project && c.idea === a.idea && c.ai === a.ai);
+      const chat = mine.find(c => a.chat ? c.id === a.chat : saved(c) || (c.turns.length > 1 && repeated(c.turns, a.turns) === c.turns.length));
+      if (chat) {
+        const fresh = saved(chat) ? [] : a.turns.slice(repeated(chat.turns, a.turns));
+        if (!fresh.length) return { text: 'These messages were already saved. ' + next(chat.id) };
+        return { writes: [[chat.path, `${chat.text.trimEnd()}\n\n${write(fresh)}\n`]], text: `Added ${fresh.length} message(s). ` + next(chat.id) };
+      }
       const id = freeName(files, dir, day, a.ai);
       return {
         writes: [[`${dir}${id}.md`, `---\nproject: ${a.project}\nidea: ${a.idea}\nai: ${a.ai}\ntitle: ${CC.q(line(a.title))}\nstarted: ${a.turns[0].at || day}\n---\n\n${body}\n`]],
@@ -317,7 +329,7 @@ export const TOOLS = [
     run(files, a, day) {
       const CC = globalThis.CC, idea = findIdea(CC.load(files), a.project, a.idea), path = idea.dir + 'final.md', old = files[path];
       const now = CC.finalText(idea, a.text, old), link = `${PANEL}projects/${a.project}/${a.idea}/final`;
-      if (now === old) return { text: 'This text was already the final one.\n' + link };
+      if (given(old) && bare(a.text) === bare(idea.final)) return { text: 'This text was already the final one.\n' + link };
       let t = addApproval(files[idea.path], 'متن نهایی', day, a.ai);
       t = CC.setFm(addLine(t, 'تاریخچه', `- ${day} · ${a.ai}: متن نهایی`), 'updated', day);
       return {
