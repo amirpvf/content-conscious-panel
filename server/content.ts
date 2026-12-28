@@ -1,6 +1,7 @@
-/* The one door between the panel and the private content repo.
+c.text !== null || changes.some(d => d.text !== null && [c, d].every(x => x.path.startsWith('methods/')) && nameOf/* The one door between the panel and the private content repo.
    GET  -> every Markdown file, for people listed in public.members
    POST -> saves a set of files as one commit, for owners only
+   The AIs come through the "mcp" function, which asks here with the person's own access.
    The GitHub key lives in the project's secrets (GITHUB_TOKEN) and never leaves this function. */
 import { withSupabase } from 'npm:@supabase/server@1'
 
@@ -97,15 +98,19 @@ function checked(input: unknown): Change[] {
     return { path, text, was }
   })
 }
-function headline(changes: Change[]) {
+/* An app may move a method to another category, never remove anything. */
+const nameOf = (path: string) => path.split('/').pop()
+const onlyMoves = (changes: Change[]) => changes.every(c => c.text !== null || changes.some(d => d.text !== null &&
+  [c, d].every(x => x.path.startsWith('methods/')) && nameOf(d.path) === nameOf(c.path)))
+function headline(changes: Change[], by: string) {
   const dirs = changes.map(c => c.path.split('/').slice(0, -1))
   let shared = dirs[0]
   for (const d of dirs) { let n = 0; while (n < shared.length && shared[n] === d[n]) n++; shared = shared.slice(0, n) }
   const where = changes.length === 1 ? changes[0].path : shared.join('/') || 'content'
   const saved = changes.filter(c => c.text !== null).length, gone = changes.length - saved
-  return `[panel] ${where}: ${[saved && `${saved} saved`, gone && `${gone} removed`].filter(Boolean).join(', ')}`
+  return `[${by}] ${where}: ${[saved && `${saved} saved`, gone && `${gone} removed`].filter(Boolean).join(', ')}`
 }
-async function saveAll(changes: Change[]) {
+async function saveAll(changes: Change[], by: string) {
   for (let attempt = 1; ; attempt++) {
     const { commit, ids } = await snapshot()
     /* Someone else (an AI, another device) may have changed the same file since it was read. */
@@ -120,7 +125,7 @@ async function saveAll(changes: Change[]) {
       const data = await graphql('mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }', {
         input: {
           branch: { repositoryNameWithOwner: `${OWNER}/${NAME}`, branchName: BRANCH },
-          expectedHeadOid: commit, message: { headline: headline(changes) }, fileChanges: { additions, deletions }
+          expectedHeadOid: commit, message: { headline: headline(changes, by) }, fileChanges: { additions, deletions }
         }
       })
       return { commit: data.createCommitOnBranch.commit.oid, saved }
@@ -134,6 +139,13 @@ async function saveAll(changes: Change[]) {
 export default {
   fetch: withSupabase({ auth: 'user' }, async (req, ctx) => {
     try {
+      /* A connected app carries its own id. Its access ends the moment the person disconnects it. */
+      const app = ctx.jwtClaims?.client_id
+      if (app) {
+        const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
+        const { error: ended } = await ctx.supabase.auth.getUser(token)
+        if (ended) throw new Fail(401, 'signed-out')
+      }
       const { data: member, error } = await ctx.supabase.from('members').select('role').maybeSingle()
       if (error) { console.error('members', error.message); throw new Fail(500, 'server') }
       if (!member) throw new Fail(403, 'no-access')
@@ -141,7 +153,9 @@ export default {
       if (req.method !== 'POST') throw new Fail(405, 'bad-request')
       if (member.role !== 'owner') throw new Fail(403, 'read-only')
       const body = await req.json().catch(() => null)
-      return Response.json(await saveAll(checked(body)))
+      const changes = checked(body), by = typeof body.by === 'string' && /^[a-z0-9]{2,20}$/.test(body.by) ? body.by : 'panel'
+      if (app && !onlyMoves(changes)) throw new Fail(403, 'read-only')
+      return Response.json(await saveAll(changes, by))
     } catch (e) {
       if (e instanceof Fail) return Response.json({ error: e.code, ...e.extra }, { status: e.status })
       console.error(e)
