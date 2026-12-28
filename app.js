@@ -184,7 +184,7 @@ function search(term) {
 const ui = t => `<bdi class="ui" dir="ltr">${t}</bdi>`;
 const out = (href, t) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${t}</a>`;
 const HOW = [
-  ['کلاد', [`${out('https://claude.ai/customize/connectors', 'صفحهٔ اتصال‌های کلاد')} رو باز کن.`, `${ui('Add')} و بعد ${ui('Add custom connector')} رو بزن.`, 'نشانی بالا رو بچسبون و ادامه بده.', 'همین پنل باز میشه؛ اجازه بده.'], 'توی حساب رایگان فقط یه اتصال میشه داشت.'],
+  ['کلاد', [`${out('https://claude.ai/customize/connectors', 'صفحهٔ اتصال‌های کلاد')} رو باز کن.`, `${ui('Add')} رو بزن، برو روی ${ui('Custom')} و ${ui('Web')} رو انتخاب کن.`, `نشانی بالا رو بچسبون و ${ui('Continue')} و آخرش ${ui('Add')} رو بزن.`, 'همین پنل باز میشه؛ وارد شو و اجازه بده.'], `اگه ${ui('Custom')} رو ندیدی، شاید حسابت سازمانیه و فقط مدیرش می‌تونه اضافه کنه. توی حساب رایگان هم فقط یه اتصال میشه داشت.`],
   ['چت‌جی‌پی‌تی', [`${out('https://chatgpt.com/plugins', 'صفحهٔ افزونه‌ها')} رو توی مرورگر باز کن.`, `دکمهٔ + و بعد ${ui('Add custom MCP server')} رو بزن.`, `نشانی بالا رو بچسبون و برای ورود ${ui('OAuth')} رو انتخاب کن.`, 'همین پنل باز میشه؛ اجازه بده.'], 'این بخش رسماً برای حساب‌های کاری و آموزشیه؛ توی حساب شخصی شاید نبینیش.'],
   ['جمینای', [`${out('https://gemini.google.com', 'جمینای')} رو توی مرورگر باز کن.`, `${ui('Settings')} و بعد ${ui('Connected Apps')} رو بزن.`, `زیر ${ui('Custom apps')} نشانی بالا رو بچسبون.`, 'همین پنل باز میشه؛ اجازه بده.'], 'رسماً فقط برای حساب شخصی توی آمریکا و به زبان انگلیسیه.']
 ];
@@ -207,7 +207,7 @@ const wants = () => { const id = new URLSearchParams(location.search).get('autho
 function goBack(back) {
   let to = null; try { to = new URL(back); } catch (e) { /* not an address */ }
   if (!to || /^(javascript|data|blob|file|vbscript):$/.test(to.protocol)) return problem('gone');
-  gate('<p class="gate-wait" role="status">در حال برگشتن…</p>', 'در حال برگشتن');
+  gate('<p class="gate-wait" role="status">در حال برگشتن…</p>', 'در حال برگشتن', 'fa');
   location.assign(to.href);
 }
 async function permission(id) {
@@ -221,7 +221,7 @@ async function permission(id) {
   gate(`<div class="gate-box" id="permission"><h1>${known || 'یه برنامهٔ ناشناس'} می‌خواد وصل بشه</h1>
     <p>${known ? 'اگه خودت همین الان شروعش کردی، اجازه بده.' : `خودش رو «<bdi>${esc(r.name || 'بی‌نام')}</bdi>» معرفی کرده و جواب به <bdi class="ui" dir="ltr">${esc(host || r.to)}</bdi> میره. اگه خودت شروعش نکردی، اجازه نده.`}</p>
     <ul class="can"><li>همهٔ پروژه‌ها، ایده‌ها، گفت‌وگوها، قالب‌ها و روش‌ها رو می‌بینه.</li><li>می‌تونه چیز تازه اضافه کنه و نوشته‌ها رو عوض کنه.</li><li>نمی‌تونه چیزی رو حذف کنه.</li></ul>
-    <div class="tools"><button type="button" class="${known ? 'primary' : ''}" data-act="allow">اجازه میدم</button><button type="button" class="${known ? '' : 'primary'}" data-act="refuse">نه، وصل نشه</button></div></div>`, 'اجازهٔ اتصال');
+    <div class="tools"><button type="button" class="${known ? 'primary' : ''}" data-act="allow">اجازه میدم</button><button type="button" class="${known ? '' : 'primary'}" data-act="refuse">نه، وصل نشه</button></div></div>`, 'اجازهٔ اتصال', 'fa');
   main.focus({ preventScroll: true });
 }
 async function reply(yes) {
@@ -230,55 +230,55 @@ async function reply(yes) {
   if (r.ok) goBack(r.back); else problem(r.code);
 }
 
-/* ---------- the gate: loading, sign-in, problems ---------- */
+/* ---------- the gate: loading, sign-in, problems. In English, except the page that gives an AI permission ---------- */
 const CANT_OPEN = {
-  gone: 'این درخواست اتصال دیگه معتبر نیست. از توی همون هوش مصنوعی دوباره وصل کن.',
-  offline: 'سرور جواب نداد یا اینترنت قطعه.',
-  'no-access': 'این حساب هنوز به پنل دسترسی نداره.',
-  'not-connected': 'ورود درسته، ولی پنل هنوز به مخزن گیت‌هاب وصل نشده.',
-  'key-refused': 'گیت‌هاب کلید پنل رو قبول نکرد. شاید تاریخش گذشته و باید کلید تازه بسازی.'
+  offline: 'The server did not answer, or you are offline.',
+  'no-access': 'This account does not have access yet.',
+  'not-connected': 'You are signed in, but the panel is not connected to its GitHub repository yet.',
+  'key-refused': 'GitHub did not accept the panel\'s key. It may have expired, so a new key is needed.'
 };
 const CANT_SAVE = {
   offline: 'ذخیره نشد؛ سرور جواب نداد یا اینترنت قطعه. دوباره امتحان کن.',
   conflict: 'این نوشته هم‌زمان جای دیگه‌ای عوض شده بود و نسخهٔ تازه‌اش رو گرفتم. اگه دوباره بزنی، کار تو جای اون می‌شینه.',
   'read-only': 'این حساب فقط می‌تونه ببینه.',
   'signed-out': 'ورودت تموم شده. اگه چیزی نوشتی کپیش کن، بعد صفحه رو تازه کن و وارد شو.',
-  'key-refused': CANT_OPEN['key-refused'],
+  'key-refused': 'گیت‌هاب کلید پنل رو قبول نکرد. شاید تاریخش گذشته و باید کلید تازه بسازی.',
   browser: 'توی این مرورگر ذخیره نشد.'
 };
 const CANT_ENTER = {
-  wrong: 'ایمیل یا رمز درست نیست.',
-  wait: 'چند بار پشت هم امتحان شده. چند دقیقه صبر کن.',
-  offline: 'سرور جواب نداد یا اینترنت قطعه.'
+  wrong: 'The email or password is not right.',
+  wait: 'Too many tries in a row. Wait a few minutes.',
+  offline: CANT_OPEN.offline
 };
-function gate(inside, title) {
+function gate(inside, title, lang = 'en') {
   document.body.dataset.gate = '';
-  document.title = title + '، کانتنت کانشس';
+  document.title = title + ' | Content Conscious';
   if (drawer.open) drawer.close();
   toastBox.hidden = true;
-  main.innerHTML = `<div class="gate"><div class="gate-side"><p class="brand">کانتنت<br>کانشس</p><div class="gate-shapes">${['vertical', 'slides', 'wide', 'stage'].map(frame => shape({ frame })).join('')}</div></div><div class="gate-main">${inside}</div></div>`;
+  main.innerHTML = `<div class="gate" dir="ltr"><div class="gate-side"><p class="brand" lang="en">Content<br>Conscious</p><div class="gate-shapes">${['vertical', 'slides', 'wide', 'stage'].map(frame => shape({ frame })).join('')}</div></div><div class="gate-main"><div class="gate-in" lang="${lang}" dir="${lang === 'fa' ? 'rtl' : 'ltr'}">${inside}</div></div></div>`;
 }
-const loading = () => gate('<p class="gate-wait" role="status">در حال باز کردن…</p>', 'در حال باز کردن');
+const loading = () => gate('<p class="gate-wait" role="status">Opening…</p>', 'Opening');
 function problem(code) {
-  gate(`<div class="gate-box"><h1>باز نشد</h1><p>${CANT_OPEN[code] || 'یه مشکلی پیش اومد.'}</p><div class="tools"><button type="button" class="primary" data-act="${code === 'gone' ? 'home' : 'start'}">${code === 'gone' ? 'رفتن به پنل' : 'دوباره امتحان کن'}</button>${store.broken ? '' : '<button type="button" data-act="sign-out">خروج</button>'}</div></div>`, 'باز نشد');
+  if (code === 'gone') return gate('<div class="gate-box"><h1>وصل نشد</h1><p>این درخواست اتصال دیگه معتبر نیست. از توی همون هوش مصنوعی دوباره وصل کن.</p><div class="tools"><button type="button" class="primary" data-act="home">رفتن به پنل</button></div></div>', 'وصل نشد', 'fa');
+  gate(`<div class="gate-box"><h1>Could not open</h1><p>${CANT_OPEN[code] || 'Something went wrong.'}</p><div class="tools"><button type="button" class="primary" data-act="start">Try again</button>${store.broken ? '' : '<button type="button" data-act="sign-out">Sign out</button>'}</div></div>`, 'Could not open');
 }
 function login() {
-  gate(`<form class="gate-box" id="login" novalidate><h1>ورود</h1>${wants() ? '<p>برای وصل کردن هوش مصنوعی، اول وارد پنل شو.</p>' : ''}
-    <div class="field"><label for="email">ایمیل</label><input type="email" id="email" name="email" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="loginError"></div>
-    <div class="field"><label for="password">رمز</label><div class="secret"><input type="password" id="password" name="password" dir="ltr" autocomplete="current-password" aria-describedby="loginError"><button type="button" data-act="show-password" aria-pressed="false">نمایش</button></div></div>
+  gate(`<form class="gate-box" id="login" novalidate><h1>Sign in</h1>${wants() ? '<p>Sign in first, then you can connect the AI app.</p>' : ''}
+    <div class="field"><label for="email">Email</label><input type="email" id="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="loginError"></div>
+    <div class="field"><label for="password">Password</label><div class="secret"><input type="password" id="password" name="password" autocomplete="current-password" aria-describedby="loginError"><button type="button" data-act="show-password" aria-pressed="false">Show</button></div></div>
     <p class="err" id="loginError" role="alert" hidden></p>
-    <button type="submit" class="primary">ورود</button></form>`, 'ورود');
+    <button type="submit" class="primary">Sign in</button></form>`, 'Sign in');
   $('email').focus();
 }
 async function enter(form) {
   const [email, password, button] = [form.elements.email, form.elements.password, form.querySelector('[type=submit]')];
   const say = (text, at, both) => { $('loginError').textContent = text; $('loginError').hidden = !text; for (const f of [email, password]) f.setAttribute('aria-invalid', String(both || at === f)); if (at) at.focus(); };
-  if (!email.value.trim()) return say('ایمیلت رو بنویس.', email);
-  if (!password.value) return say('رمزت رو بنویس.', password);
-  say(''); button.disabled = true; button.textContent = 'در حال ورود…';
+  if (!email.value.trim()) return say('Enter your email.', email);
+  if (!password.value) return say('Enter your password.', password);
+  say(''); button.disabled = true; button.textContent = 'Signing in…';
   const r = await store.signIn(email.value.trim(), password.value);
   if (r.ok) return start();
-  button.disabled = false; button.textContent = 'ورود';
+  button.disabled = false; button.textContent = 'Sign in';
   say(CANT_ENTER[r.code] || CANT_ENTER.offline, null, r.code === 'wrong'); if (r.code === 'wrong') password.select();
 }
 let openedAt = 0;
@@ -514,7 +514,7 @@ function render() {
   const section = a || 'projects';
   document.querySelectorAll('[data-nav]').forEach(n => { if (n.dataset.nav === section) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   const h = main.querySelector('h1');
-  document.title = (h ? h.textContent + '، ' : '') + 'کانتنت کانشس';
+  document.title = (h ? h.textContent + ' | ' : '') + 'Content Conscious';
   if (a === 'methods' && b) { if (!openMethod(b)) location.hash = '#/methods'; } else if (drawer.open) drawer.close();
   const key = section + (section === 'projects' ? '/' + [b, c].join('/') : '');
   if (lastPage !== null && lastPage !== key) { scrollTo(0, 0); if (a !== 'search') main.focus({ preventScroll: true }); }
@@ -547,7 +547,7 @@ const ACTS = {
   disconnect: async b => { b.disabled = true; const ok = await store.disconnect(b.dataset.id); toast(ok ? 'قطع شد.' : 'قطع نشد. دوباره امتحان کن.'); showConnections(); },
   start,
   'sign-out': async () => { await store.signOut(); login(); },
-  'show-password': b => { const on = $('password').type === 'password'; $('password').type = on ? 'text' : 'password'; b.textContent = on ? 'پنهان' : 'نمایش'; b.setAttribute('aria-pressed', on); $('password').focus(); }
+  'show-password': b => { const on = $('password').type === 'password'; $('password').type = on ? 'text' : 'password'; b.textContent = on ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', on); $('password').focus(); }
 };
 document.addEventListener('click', e => {
   const on = s => e.target.closest(s); let b;

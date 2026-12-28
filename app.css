@@ -52,7 +52,7 @@ textarea { resize: vertical; line-height: 1.8; }
 
 /* frame of the app */
 .side { background: var(--side); color: var(--on-side); padding: 28px 16px 20px; display: flex; flex-direction: column; gap: 32px; position: sticky; top: 0; height: 100dvh; }
-.brand { font-size: 25px; font-weight: 800; line-height: 1.3; text-decoration: none; padding-inline: 12px; }
+.brand { font-size: 26px; font-weight: 800; line-height: 1.12; letter-spacing: -.02em; text-decoration: none; padding-inline: 12px; }
 .nav { display: grid; gap: 4px; }
 .nav a { text-decoration: none; padding: 8px 12px; border-radius: 8px; min-height: 44px; font-weight: 500; display: flex; align-items: center; }
 .nav a[aria-current=page] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
@@ -79,14 +79,15 @@ body[data-gate] :is(.side, .top, .foot, .skip) { display: none; }
 body[data-gate] main { max-width: none; padding: 0; }
 .gate { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
 .gate-side { background: var(--side); color: var(--on-side); padding: 48px; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; }
-.gate-side .brand { font-size: clamp(40px, 5.4vw, 76px); line-height: 1.25; padding: 0; }
+.gate-side .brand { font-size: clamp(38px, 5.2vw, 76px); line-height: 1.05; padding: 0; }
 .gate-shapes { display: grid; grid-template-columns: repeat(4, minmax(0, 72px)); gap: 20px; }
 .gate-side .shape .a { fill: rgb(255 255 255 / .2); }
 .gate-side .shape .c { fill: rgb(255 255 255 / .1); }
 .gate-side .shape .d { fill: rgb(255 255 255 / .34); }
 .gate-side .shape .l.d { fill: none; stroke: rgb(255 255 255 / .34); }
 .gate-main { display: grid; align-items: center; padding: 48px clamp(24px, 8vw, 120px); }
-.gate-box { width: 100%; max-width: 400px; display: grid; gap: 20px; }
+.gate-in { width: 100%; max-width: 400px; }
+.gate-box { display: grid; gap: 20px; }
 .gate-box .err, .dlg-foot .err { color: var(--danger); font-size: 15px; font-weight: 700; }
 .gate-box [aria-invalid=true] { border-color: var(--danger); }
 .gate-wait { color: var(--muted); }
