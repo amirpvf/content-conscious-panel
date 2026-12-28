@@ -9,7 +9,7 @@ const STATUS = ['idea', 'in-progress', 'done', 'parked'];
 const FRAMES = ['vertical', 'wide', 'slides', 'text', 'stage', 'class', 'timer'];
 const ROOM = 100000;
 
-export const GUIDE = `Content Conscious («کانتنت کانشس») is where Amir keeps content work: formats, methods, projects, ideas, conversations and final texts. It only stores; the work itself happens in conversation with Amir.
+export const GUIDE = `Content Conscious (always write the name in English, also in Persian text; Amir may type or say it in Persian letters) is where Amir keeps content work: formats, methods, projects, ideas, conversations and final texts. It only stores; the work itself happens in conversation with Amir.
 
 Start with "overview". Before working on an idea, also "read" its idea.md, its earlier chats and house-rules.md.
 
