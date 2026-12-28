@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>کانتنت کانشس</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main">رفتن به محتوا</a>
+
+<aside class="side">
+  <a class="brand" href="#/">کانتنت<br>کانشس</a>
+  <nav class="nav" aria-label="بخش‌ها">
+    <a href="#/" data-nav="projects">پروژه‌ها</a>
+    <a href="#/chats" data-nav="chats">گفت‌وگوها</a>
+    <a href="#/formats" data-nav="formats">قالب‌ها</a>
+    <a href="#/methods" data-nav="methods">روش‌ها</a>
+  </nav>
+</aside>
+
+<div class="page">
+  <header class="top">
+    <form class="search" role="search" id="searchForm">
+      <label class="vh" for="q">جست‌وجو در همه‌چیز</label>
+      <input type="search" id="q" name="q" placeholder="جست‌وجو" autocomplete="off">
+    </form>
+    <button type="button" data-act="theme" id="themeBtn">حالت تیره</button>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <footer class="foot" id="saveNote"></footer>
+</div>
+
+<dialog id="drawer" class="drawer" aria-labelledby="drawerTitle"></dialog>
+<dialog id="form" class="sheet" aria-labelledby="formTitle"></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="data.js"></script>
+<script src="files.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
