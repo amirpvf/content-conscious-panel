@@ -1,9 +1,9 @@
 /* The panel works on the same Markdown files the repo holds.
-   This file reads and writes them; app.js only draws. */
+   This file reads and writes them; app.js only draws. The AIs' door (server/mcp) uses it as well. */
 (() => {
 'use strict';
 
-const store = window.CC_STORE;
+const store = globalThis.CC_STORE;
 
 /* ---------- frontmatter ---------- */
 function scalar(v) {
@@ -62,8 +62,7 @@ const APART = ['قالب', 'روش‌ها', 'چارچوب'];
 const idOf = p => p.split('/').pop().replace(/\.md$/, '');
 const rank = id => { const i = ORDER.indexOf(id); return i < 0 ? 99 : i; };
 
-function load() {
-  const files = store.all();
+function load(files = store.all()) {
   const db = { files, formats: [], methods: [], projects: [], ideas: [], chats: [], rules: files['house-rules.md'] || '' };
   for (const [path, text] of Object.entries(files)) {
     let m;
@@ -136,8 +135,8 @@ function methodText(m, old) {
 function projectText(p, day) {
   return `---\ntitle: ${q(p.title)}\nslug: ${p.slug}\ncreated: ${day}\nupdated: ${day}\n---\n\n# ${p.title}\n\n${p.about}\n\n## ایده‌ها\n`;
 }
-function ideaText(i, day) {
-  return `---\ntitle: ${q(i.title)}\nproject: ${i.project}\nstatus: idea\nformat: ${i.format}\nmethods: [${i.methods.join(', ')}]\ncreated: ${day}\nupdated: ${day}\napproved: []\n---\n\n# ${i.title}\n\n## ایده\n\n${i.text}\n\n## چارچوب\n\n## تصمیم‌ها و یادداشت‌ها\n\n## پیش‌نویس فعلی\n\n## تاریخچه\n\n- ${day} · پنل: ایده ساخته شد\n`;
+function ideaText(i, day, by = 'پنل') {
+  return `---\ntitle: ${q(i.title)}\nproject: ${i.project}\nstatus: idea\nformat: ${i.format}\nmethods: [${i.methods.join(', ')}]\ncreated: ${day}\nupdated: ${day}\napproved: []\n---\n\n# ${i.title}\n\n## ایده\n\n${i.text}\n\n## چارچوب\n\n## تصمیم‌ها و یادداشت‌ها\n\n## پیش‌نویس فعلی\n\n## تاریخچه\n\n- ${day} · ${by}: ایده ساخته شد\n`;
 }
 /* Replaces the text under one "## heading", or adds the heading when it is missing. */
 function setSection(text, name, value) {
@@ -180,5 +179,5 @@ function slug(title, taken) {
   return s;
 }
 
-window.CC = { store, load, parseDoc, setFm, setSection, setAbout, finalText, slug, formatText, methodText, projectText, ideaText, chatText, q };
+globalThis.CC = { store, load, parseDoc, sections, setFm, setSection, setAbout, finalText, slug, formatText, methodText, projectText, ideaText, chatText, q };
 })();

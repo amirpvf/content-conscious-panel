@@ -180,8 +180,59 @@ function search(term) {
   return `<div class="head"><h1>نتیجهٔ جست‌وجوی «${esc(term)}»</h1></div>` + (groups.map(([n, l]) => `<section class="cat"><h2>${n}</h2><div class="cat-list">${l.join('')}</div></section>`).join('') || empty('چیزی پیدا نشد', 'یه کلمهٔ کوتاه‌تر رو امتحان کن.'));
 }
 
+/* ---------- connecting AIs ---------- */
+const ui = t => `<bdi class="ui" dir="ltr">${t}</bdi>`;
+const out = (href, t) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${t}</a>`;
+const HOW = [
+  ['کلاد', [`${out('https://claude.ai/customize/connectors', 'صفحهٔ اتصال‌های کلاد')} رو باز کن.`, `${ui('Add')} و بعد ${ui('Add custom connector')} رو بزن.`, 'نشانی بالا رو بچسبون و ادامه بده.', 'همین پنل باز میشه؛ اجازه بده.'], 'توی حساب رایگان فقط یه اتصال میشه داشت.'],
+  ['چت‌جی‌پی‌تی', [`${out('https://chatgpt.com/plugins', 'صفحهٔ افزونه‌ها')} رو توی مرورگر باز کن.`, `دکمهٔ + و بعد ${ui('Add custom MCP server')} رو بزن.`, `نشانی بالا رو بچسبون و برای ورود ${ui('OAuth')} رو انتخاب کن.`, 'همین پنل باز میشه؛ اجازه بده.'], 'این بخش رسماً برای حساب‌های کاری و آموزشیه؛ توی حساب شخصی شاید نبینیش.'],
+  ['جمینای', [`${out('https://gemini.google.com', 'جمینای')} رو توی مرورگر باز کن.`, `${ui('Settings')} و بعد ${ui('Connected Apps')} رو بزن.`, `زیر ${ui('Custom apps')} نشانی بالا رو بچسبون.`, 'همین پنل باز میشه؛ اجازه بده.'], 'رسماً فقط برای حساب شخصی توی آمریکا و به زبان انگلیسیه.']
+];
+function connect() {
+  setTimeout(showConnections);
+  return `<div class="head"><div><h1>اتصال هوش مصنوعی</h1><p>هر هوش مصنوعی که وصل بشه، می‌تونه روش، قالب، ایده و گفت‌وگو رو مستقیم همین‌جا ذخیره کنه.</p></div></div>
+    <section class="cat"><h2>نشانی اتصال</h2><div class="door"><input id="door" dir="ltr" readonly value="${esc(store.door)}" aria-label="نشانی اتصال"><button type="button" class="primary" data-act="copy-door">کپی نشانی</button></div></section>
+    <section class="cat"><h2>راه وصل کردن</h2><div class="cat-list how">${HOW.map(([name, steps, note]) => `<div><h3>${name}</h3><ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol><p class="muted small">${note}</p></div>`).join('')}</div></section>
+    <section class="cat"><h2>وصل‌شده‌ها</h2><div id="connections" aria-live="polite"><p class="muted">در حال گرفتن فهرست…</p></div></section>`;
+}
+async function showConnections() {
+  const r = await store.connections(), box = $('connections'); if (!box) return;
+  box.innerHTML = !r.ok ? '<p class="muted">فهرست گرفته نشد. صفحه رو تازه کن.</p>'
+    : !r.list.length ? '<p class="muted">هنوز چیزی وصل نیست.</p>'
+    : `<ul class="connected">${r.list.map(c => `<li><div><h3><bdi>${esc(c.name || 'برنامهٔ بی‌نام')}</bdi></h3><p class="muted small">${esc(day(c.since))}</p></div><button type="button" class="danger" data-act="disconnect" data-id="${esc(c.id)}" aria-label="قطع کردن ${esc(c.name)}">قطع کردن</button></li>`).join('')}</ul>`;
+}
+/* The name an app gives itself proves nothing. Where the answer goes does. */
+const KNOWN = [[/^claude\.(ai|com)$/, 'کلاد'], [/^chatgpt\.com$/, 'چت‌جی‌پی‌تی'], [/^(gemini\.google\.com|oauth-redirect(-sandbox|-test)?\.googleusercontent\.com)$/, 'جمینای'], [/^(localhost|127\.0\.0\.1|\[::1\])$/, 'یه برنامه روی همین دستگاه']];
+const wants = () => { const id = new URLSearchParams(location.search).get('authorization_id') || ''; return /^[\w-]{6,200}$/.test(id) ? id : ''; };
+function goBack(back) {
+  let to = null; try { to = new URL(back); } catch (e) { /* not an address */ }
+  if (!to || /^(javascript|data|blob|file|vbscript):$/.test(to.protocol)) return problem('gone');
+  gate('<p class="gate-wait" role="status">در حال برگشتن…</p>', 'در حال برگشتن');
+  location.assign(to.href);
+}
+async function permission(id) {
+  if (window.top !== window.self) return problem('gone');
+  const r = await store.asked(id);
+  if (r.code === 'signed-out') { await store.signOut(); return login(); }
+  if (!r.ok) return problem(r.code);
+  if (r.back) return goBack(r.back);
+  let host = ''; try { host = new URL(r.to).hostname; } catch (e) { /* shown as unknown */ }
+  const known = (KNOWN.find(([at]) => at.test(host)) || [])[1];
+  gate(`<div class="gate-box" id="permission"><h1>${known || 'یه برنامهٔ ناشناس'} می‌خواد وصل بشه</h1>
+    <p>${known ? 'اگه خودت همین الان شروعش کردی، اجازه بده.' : `خودش رو «<bdi>${esc(r.name || 'بی‌نام')}</bdi>» معرفی کرده و جواب به <bdi class="ui" dir="ltr">${esc(host || r.to)}</bdi> میره. اگه خودت شروعش نکردی، اجازه نده.`}</p>
+    <ul class="can"><li>همهٔ پروژه‌ها، ایده‌ها، گفت‌وگوها، قالب‌ها و روش‌ها رو می‌بینه.</li><li>می‌تونه چیز تازه اضافه کنه و نوشته‌ها رو عوض کنه.</li><li>نمی‌تونه چیزی رو حذف کنه.</li></ul>
+    <div class="tools"><button type="button" class="${known ? 'primary' : ''}" data-act="allow">اجازه میدم</button><button type="button" class="${known ? '' : 'primary'}" data-act="refuse">نه، وصل نشه</button></div></div>`, 'اجازهٔ اتصال');
+  main.focus({ preventScroll: true });
+}
+async function reply(yes) {
+  for (const b of main.querySelectorAll('button')) b.disabled = true;
+  const r = await store.answer(wants(), yes);
+  if (r.ok) goBack(r.back); else problem(r.code);
+}
+
 /* ---------- the gate: loading, sign-in, problems ---------- */
 const CANT_OPEN = {
+  gone: 'این درخواست اتصال دیگه معتبر نیست. از توی همون هوش مصنوعی دوباره وصل کن.',
   offline: 'سرور جواب نداد یا اینترنت قطعه.',
   'no-access': 'این حساب هنوز به پنل دسترسی نداره.',
   'not-connected': 'ورود درسته، ولی پنل هنوز به مخزن گیت‌هاب وصل نشده.',
@@ -209,10 +260,10 @@ function gate(inside, title) {
 }
 const loading = () => gate('<p class="gate-wait" role="status">در حال باز کردن…</p>', 'در حال باز کردن');
 function problem(code) {
-  gate(`<div class="gate-box"><h1>باز نشد</h1><p>${CANT_OPEN[code] || 'یه مشکلی پیش اومد.'}</p><div class="tools"><button type="button" class="primary" data-act="start">دوباره امتحان کن</button>${store.broken ? '' : '<button type="button" data-act="sign-out">خروج</button>'}</div></div>`, 'باز نشد');
+  gate(`<div class="gate-box"><h1>باز نشد</h1><p>${CANT_OPEN[code] || 'یه مشکلی پیش اومد.'}</p><div class="tools"><button type="button" class="primary" data-act="${code === 'gone' ? 'home' : 'start'}">${code === 'gone' ? 'رفتن به پنل' : 'دوباره امتحان کن'}</button>${store.broken ? '' : '<button type="button" data-act="sign-out">خروج</button>'}</div></div>`, 'باز نشد');
 }
 function login() {
-  gate(`<form class="gate-box" id="login" novalidate><h1>ورود</h1>
+  gate(`<form class="gate-box" id="login" novalidate><h1>ورود</h1>${wants() ? '<p>برای وصل کردن هوش مصنوعی، اول وارد پنل شو.</p>' : ''}
     <div class="field"><label for="email">ایمیل</label><input type="email" id="email" name="email" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="loginError"></div>
     <div class="field"><label for="password">رمز</label><div class="secret"><input type="password" id="password" name="password" dir="ltr" autocomplete="current-password" aria-describedby="loginError"><button type="button" data-act="show-password" aria-pressed="false">نمایش</button></div></div>
     <p class="err" id="loginError" role="alert" hidden></p>
@@ -236,6 +287,7 @@ async function start() {
   if (!store.local) {
     loading();
     if (!(await store.signedIn())) return login();
+    if (wants()) return permission(wants());
   }
   const r = await store.open();
   if (r.code === 'signed-out') { await store.signOut(); return login(); }
@@ -456,7 +508,7 @@ let lastPage = null;
 function render() {
   if (gated()) return;
   const [a = '', b, c, d, e] = route();
-  const page = { '': projects, projects: () => c ? idea(b, c, d, e) : b ? project(b) : projects(), chats, formats, methods, search: () => search(new URLSearchParams(location.hash.split('?')[1]).get('q') || '') }[a] || missing;
+  const page = { '': projects, projects: () => c ? idea(b, c, d, e) : b ? project(b) : projects(), chats, formats, methods, connect, search: () => search(new URLSearchParams(location.hash.split('?')[1]).get('q') || '') }[a] || missing;
   const from = document.activeElement && main.contains(document.activeElement) ? document.activeElement.getAttribute('href') : '';
   main.innerHTML = page();
   const section = a || 'projects';
@@ -488,6 +540,11 @@ const ACTS = {
   'copy-chat': b => copy(db.files[b.dataset.path]),
   'del-chat': b => commit([[b.dataset.path, null]], 'گفت‌وگو حذف شد.', b.dataset.to, true),
   'form-delete': () => onDelete && onDelete(),
+  allow: () => reply(true),
+  refuse: () => reply(false),
+  home: () => location.assign(location.pathname),
+  'copy-door': () => copy(store.door),
+  disconnect: async b => { b.disabled = true; const ok = await store.disconnect(b.dataset.id); toast(ok ? 'قطع شد.' : 'قطع نشد. دوباره امتحان کن.'); showConnections(); },
   start,
   'sign-out': async () => { await store.signOut(); login(); },
   'show-password': b => { const on = $('password').type === 'password'; $('password').type = on ? 'text' : 'password'; b.textContent = on ? 'پنهان' : 'نمایش'; b.setAttribute('aria-pressed', on); $('password').focus(); }
