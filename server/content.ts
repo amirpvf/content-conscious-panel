@@ -1,4 +1,4 @@
-c.text !== null || changes.some(d => d.text !== null && [c, d].every(x => x.path.startsWith('methods/')) && nameOf/* The one door between the panel and the private content repo.
+/* The one door between the panel and the private content repo.
    GET  -> every Markdown file, for people listed in public.members
    POST -> saves a set of files as one commit, for owners only
    The AIs come through the "mcp" function, which asks here with the person's own access.
